@@ -1,0 +1,1339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b0c1e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Celebrate">
+<meta property="og:title" content="Celebrate">
+<meta property="og:description" content="Tap the screen and light a firework with the faces you love.">
+<title>Celebrate</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg1: #0b0c1e;
+    --bg2: #1a0f33;
+    --gold: #ffd166;
+    --rose: #ff6b9d;
+    --wa: #25d366;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: #fff;
+    background: radial-gradient(ellipse at 50% 120%, #2a1a4d 0%, var(--bg2) 35%, var(--bg1) 75%);
+    background-attachment: fixed;
+    min-height: 100%;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+  }
+  body.playing { overflow: hidden; }
+  [hidden] { display: none !important; }
+
+  /* ---------- Setup screen ---------- */
+  #setup {
+    min-height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: calc(20px + env(safe-area-inset-top)) 18px calc(28px + env(safe-area-inset-bottom));
+  }
+  body.playing #setup { display: none; }
+  .card {
+    width: 100%;
+    max-width: 460px;
+    background: rgba(255,255,255,.07);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 22px;
+    padding: 26px 22px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.45);
+  }
+  .brand {
+    text-align: center;
+    font-family: 'Great Vibes', 'Brush Script MT', cursive;
+    font-size: 56px;
+    line-height: 1.1;
+    background: linear-gradient(90deg, #ffd166, #ff6b9d, #7ae7ff);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .sub { text-align: center; opacity: .7; font-size: 14px; margin: 4px 0 24px; }
+  .field { display: block; font-size: 13px; font-weight: 600; letter-spacing: .3px; opacity: .85; margin-bottom: 8px; }
+  input[type=text], input[type=password] {
+    width: 100%;
+    padding: 14px 16px;
+    border-radius: 14px;
+    border: 1px solid rgba(255,255,255,.16);
+    background: rgba(0,0,0,.25);
+    color: #fff;
+    font-size: 16px;
+    outline: none;
+    font-family: inherit;
+  }
+  input:focus { border-color: var(--gold); }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 22px; }
+  .chip {
+    padding: 7px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,.18);
+    background: rgba(255,255,255,.06);
+    color: #fff;
+    font-size: 13px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .chip:active { background: rgba(255,255,255,.18); }
+  .drop {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 22px;
+    border: 1.5px dashed rgba(255,255,255,.3);
+    border-radius: 16px;
+    cursor: pointer;
+    text-align: center;
+    background: rgba(0,0,0,.18);
+    transition: border-color .2s, background .2s;
+  }
+  .drop.over { border-color: var(--gold); background: rgba(255,209,102,.08); }
+  .drop strong { font-size: 15px; }
+  .drop span { font-size: 12px; opacity: .65; }
+  .drop input { display: none; }
+  .count { font-size: 12px; opacity: .75; margin: 12px 0 8px; display: flex; justify-content: space-between; align-items: center; }
+  .linkbtn { background: none; border: none; color: var(--rose); font-size: 12px; cursor: pointer; font-family: inherit; }
+  .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .thumb { position: relative; aspect-ratio: 1; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 50%; }
+  .thumb button {
+    position: absolute;
+    top: -4px; right: -4px;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(0,0,0,.75);
+    color: #fff;
+    font-size: 14px;
+    line-height: 22px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .primary, .secondary {
+    width: 100%;
+    padding: 16px;
+    border-radius: 16px;
+    font-size: 17px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    border: none;
+  }
+  .primary {
+    margin-top: 22px;
+    color: #1a0f33;
+    background: linear-gradient(90deg, #ffd166, #ff9f6b);
+    box-shadow: 0 10px 30px rgba(255,160,90,.35);
+  }
+  .primary:disabled { opacity: .5; box-shadow: none; cursor: default; }
+  .secondary {
+    margin-top: 10px;
+    color: #fff;
+    background: rgba(255,255,255,.08);
+    border: 1px solid rgba(255,255,255,.18);
+  }
+  .primary:active, .secondary:active { transform: scale(.98); }
+  .note { font-size: 12px; opacity: .6; text-align: center; margin-top: 12px; min-height: 16px; }
+
+  /* ---------- Stage ---------- */
+  #stage {
+    position: fixed;
+    inset: 0;
+    display: none;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    overflow: hidden;
+    background: radial-gradient(ellipse at 50% 120%, #2a1a4d 0%, var(--bg2) 35%, var(--bg1) 75%);
+  }
+  #stage.on { display: block; }
+  #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #banner {
+    position: absolute;
+    left: 0; right: 0;
+    top: calc(env(safe-area-inset-top) + 16px);
+    text-align: center;
+    font-family: 'Great Vibes', 'Brush Script MT', cursive;
+    font-size: clamp(36px, 11vw, 78px);
+    line-height: 1.15;
+    padding: 0 16px;
+    pointer-events: none;
+    color: #fff7e6;
+    text-shadow: 0 0 18px rgba(255,209,102,.8), 0 0 42px rgba(255,107,157,.5), 0 2px 4px rgba(0,0,0,.6);
+    overflow-wrap: break-word;
+    z-index: 2;
+  }
+  #hint {
+    position: absolute;
+    left: 0; right: 0;
+    bottom: calc(env(safe-area-inset-bottom) + 84px);
+    text-align: center;
+    font-size: 14px;
+    letter-spacing: .5px;
+    opacity: .8;
+    pointer-events: none;
+    animation: float 2s ease-in-out infinite;
+    transition: opacity .6s;
+    z-index: 2;
+    padding: 0 24px;
+  }
+  #hint.hide { opacity: 0; }
+  @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+  .toolbar {
+    position: absolute;
+    left: 0; right: 0;
+    bottom: calc(env(safe-area-inset-bottom) + 16px);
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    pointer-events: none;
+    z-index: 3;
+    padding: 0 12px;
+    flex-wrap: wrap;
+  }
+  .toolbar button {
+    pointer-events: auto;
+    padding: 10px 15px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,.18);
+    background: rgba(10,10,30,.55);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .toolbar button.active { border-color: var(--gold); color: var(--gold); }
+
+  /* ---------- Share sheet ---------- */
+  .modal {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: rgba(0,0,0,.6);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .sheet {
+    width: 100%;
+    max-width: 480px;
+    background: #171a33;
+    border: 1px solid rgba(255,255,255,.1);
+    border-radius: 22px 22px 0 0;
+    padding: 18px 20px calc(24px + env(safe-area-inset-bottom));
+    max-height: 92vh;
+    overflow: auto;
+    box-shadow: 0 -10px 50px rgba(0,0,0,.5);
+  }
+  @media (min-width: 600px) {
+    .modal { align-items: center; padding: 20px; }
+    .sheet { border-radius: 22px; padding-bottom: 24px; }
+  }
+  .sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+  .sheet-head strong { font-size: 17px; }
+  .close { background: none; border: none; color: #fff; font-size: 26px; line-height: 1; cursor: pointer; opacity: .7; font-family: inherit; }
+  .help { font-size: 13px; line-height: 1.55; opacity: .8; margin-bottom: 14px; }
+  .sheet a { color: var(--gold); }
+  .steps { font-size: 13px; line-height: 1.6; opacity: .85; margin: 0 0 14px 18px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .sheet .field { margin-top: 14px; }
+  .sheet .primary { margin-top: 18px; }
+  .wa { background: var(--wa); color: #06281a; box-shadow: 0 10px 30px rgba(37,211,102,.3); }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+  .row2 .secondary { margin-top: 0; }
+  .bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); overflow: hidden; margin: 18px 0 10px; }
+  .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ffd166, #ff6b9d); transition: width .3s; }
+  .status { font-size: 13px; opacity: .8; text-align: center; }
+  .err { color: #ff8f8f; font-size: 13px; margin-top: 12px; line-height: 1.5; }
+  .err:empty { display: none; }
+  #shareUrl { margin-top: 4px; font-size: 13px; opacity: .9; }
+  .forget { display: block; margin: 14px auto 0; }
+</style>
+</head>
+<body>
+
+<!-- ============ Setup ============ -->
+<section id="setup">
+  <div class="card">
+    <div class="brand">Celebrate</div>
+    <p class="sub">Fireworks with the faces you love</p>
+
+    <label class="field" for="text">Message (stays on screen)</label>
+    <input id="text" type="text" maxlength="40" placeholder="Happy Anniversary" autocomplete="off">
+    <div class="chips">
+      <button type="button" class="chip" data-text="Happy Anniversary">Happy Anniversary</button>
+      <button type="button" class="chip" data-text="Happy Birthday">Happy Birthday</button>
+      <button type="button" class="chip" data-text="Congratulations">Congratulations</button>
+    </div>
+
+    <label class="field">Photos</label>
+    <label class="drop" id="drop">
+      <strong>Tap to add photos</strong>
+      <span>Up to 20. They are cropped to circles and saved on this device.</span>
+      <input id="files" type="file" accept="image/*" multiple>
+    </label>
+    <div class="count">
+      <span id="count">0 / 20 photos</span>
+      <button type="button" class="linkbtn" id="clear" hidden>Clear all</button>
+    </div>
+    <div class="grid" id="grid"></div>
+
+    <button type="button" class="primary" id="start">Start celebrating</button>
+    <button type="button" class="secondary" id="shareOpen">Share as a link</button>
+    <p class="note" id="note"></p>
+  </div>
+</section>
+
+<!-- ============ Stage ============ -->
+<section id="stage">
+  <canvas id="sky"></canvas>
+  <canvas id="fx"></canvas>
+  <div id="banner">Happy Anniversary</div>
+  <div id="hint">Tap anywhere to light a firework</div>
+  <div class="toolbar" id="toolbar">
+    <button type="button" id="editBtn">Edit</button>
+    <button type="button" id="stageShareBtn">Share</button>
+    <button type="button" id="soundBtn" class="active">Sound</button>
+    <button type="button" id="autoBtn">Auto</button>
+    <button type="button" id="fsBtn" hidden>Full screen</button>
+  </div>
+</section>
+
+<!-- ============ Share sheet ============ -->
+<div class="modal" id="shareModal" hidden>
+  <div class="sheet" role="dialog" aria-labelledby="shareTitle">
+    <div class="sheet-head">
+      <strong id="shareTitle">Share this celebration</strong>
+      <button type="button" class="close" id="shareClose" aria-label="Close">&times;</button>
+    </div>
+
+    <div id="shareSetup">
+      <p class="help">
+        The link opens the fireworks with your message and photos on any phone.
+        Your photos are saved into your own GitHub repository (the one hosting this page), so nothing else is needed.
+        One-time setup: paste a GitHub token that is allowed to write to that repository.
+      </p>
+      <ol class="steps" id="shareSteps">
+        <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Create a fine-grained token</a> on GitHub.</li>
+        <li>Repository access: Only select repositories, pick this app's repository.</li>
+        <li>Permissions: Contents, set to Read and write. Generate and copy it.</li>
+      </ol>
+      <label class="field" for="ghToken">GitHub token</label>
+      <input id="ghToken" type="password" autocomplete="off" placeholder="github_pat_...">
+      <div class="row">
+        <div>
+          <label class="field" for="ghRepo">Repository</label>
+          <input id="ghRepo" type="text" autocomplete="off" autocapitalize="off" placeholder="owner/repo">
+        </div>
+        <div>
+          <label class="field" for="ghBranch">Branch</label>
+          <input id="ghBranch" type="text" autocomplete="off" autocapitalize="off" placeholder="default">
+        </div>
+      </div>
+      <button type="button" class="primary" id="shareCreate">Create link</button>
+      <button type="button" class="linkbtn forget" id="shareForget" hidden>Forget token on this device</button>
+    </div>
+
+    <div id="shareProgress" hidden>
+      <div class="bar"><i id="shareBar"></i></div>
+      <p class="status" id="shareStatus">Preparing...</p>
+    </div>
+
+    <div id="shareDone" hidden>
+      <p class="help">Your link is ready. Anyone who opens it sees the fireworks with your photos.</p>
+      <input id="shareUrl" type="text" readonly>
+      <button type="button" class="primary wa" id="shareWa">Share on WhatsApp</button>
+      <div class="row2">
+        <button type="button" class="secondary" id="shareNative">Share...</button>
+        <button type="button" class="secondary" id="shareCopy">Copy link</button>
+      </div>
+      <p class="note">Photos are stored publicly in your repository under shares/. Delete that folder to take a link down.</p>
+    </div>
+
+    <p class="err" id="shareErr"></p>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const MAX_PHOTOS = 20;
+  const MAX_ACTIVE_BURSTS = 8;        // photo frames visible at once
+  const PHOTO_SIZE = 640;             // stored square size in px
+  const DEFAULT_TEXT = 'Happy Anniversary';
+  const LS_TEXT = 'celebrate.text';
+  const LS_PHOTOS = 'celebrate.photos';
+  const LS_GH = 'celebrate.github';
+  const TAU = Math.PI * 2;
+  const PALETTE = ['#ffd166', '#ff6b9d', '#7ae7ff', '#c3f584', '#ffa94d', '#d4a5ff', '#fff3b0', '#ff8fab'];
+
+  const $ = id => document.getElementById(id);
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const rand = (a, b) => a + Math.random() * (b - a);
+
+  function loadImage(src, cors) {
+    return new Promise((resolve, reject) => {
+      const im = new Image();
+      if (cors) im.crossOrigin = 'anonymous';
+      im.onload = () => resolve(im);
+      im.onerror = reject;
+      im.src = src;
+    });
+  }
+
+  // ======================================================
+  // Setup screen
+  // ======================================================
+  const textInput = $('text');
+  const fileInput = $('files');
+  const dropEl = $('drop');
+  const gridEl = $('grid');
+  const countEl = $('count');
+  const clearBtn = $('clear');
+  const startBtn = $('start');
+  const noteEl = $('note');
+
+  /** @type {{src: string, img: HTMLImageElement}[]} */
+  let photos = [];
+
+  function note(msg) { noteEl.textContent = msg || ''; }
+
+  // Centre-crop to a square and downscale, so 20 photos stay light in memory and storage.
+  async function fileToSquare(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const im = await loadImage(url);
+      const s = Math.min(im.naturalWidth, im.naturalHeight);
+      const sx = (im.naturalWidth - s) / 2;
+      const sy = (im.naturalHeight - s) / 2;
+      const c = document.createElement('canvas');
+      c.width = c.height = PHOTO_SIZE;
+      c.getContext('2d').drawImage(im, sx, sy, s, s, 0, 0, PHOTO_SIZE, PHOTO_SIZE);
+      return c.toDataURL('image/jpeg', 0.86);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  function persist() {
+    try {
+      localStorage.setItem(LS_PHOTOS, JSON.stringify(photos.map(p => p.src)));
+      localStorage.setItem(LS_TEXT, textInput.value);
+    } catch (e) {
+      note('Storage is full, so photos are kept for this visit only.');
+    }
+  }
+
+  function renderGrid() {
+    gridEl.innerHTML = '';
+    photos.forEach((p, i) => {
+      const d = document.createElement('div');
+      d.className = 'thumb';
+      const im = document.createElement('img');
+      im.src = p.src;
+      im.alt = 'Photo ' + (i + 1);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('aria-label', 'Remove photo');
+      b.textContent = '×';
+      b.addEventListener('click', () => {
+        photos.splice(i, 1);
+        persist();
+        renderGrid();
+      });
+      d.append(im, b);
+      gridEl.appendChild(d);
+    });
+    countEl.textContent = `${photos.length} / ${MAX_PHOTOS} photos`;
+    clearBtn.hidden = photos.length === 0;
+  }
+
+  async function addFiles(fileList) {
+    const files = Array.from(fileList || []).filter(f => f.type.startsWith('image/'));
+    if (!files.length) return;
+    const room = MAX_PHOTOS - photos.length;
+    if (room <= 0) {
+      note(`You already have ${MAX_PHOTOS} photos. Remove one to add another.`);
+      return;
+    }
+    const batch = files.slice(0, room);
+    note(`Adding ${batch.length} photo${batch.length > 1 ? 's' : ''}...`);
+    for (const f of batch) {
+      try {
+        const src = await fileToSquare(f);
+        const img = await loadImage(src);
+        photos.push({ src, img });
+      } catch (e) {
+        console.warn('Skipped a file that could not be read', e);
+      }
+    }
+    persist();
+    renderGrid();
+    note(files.length > room ? `Only ${room} more fit, so the rest were skipped.` : '');
+  }
+
+  fileInput.addEventListener('change', () => {
+    addFiles(fileInput.files);
+    fileInput.value = '';
+  });
+  ['dragenter', 'dragover'].forEach(ev => dropEl.addEventListener(ev, e => {
+    e.preventDefault();
+    dropEl.classList.add('over');
+  }));
+  ['dragleave', 'drop'].forEach(ev => dropEl.addEventListener(ev, e => {
+    e.preventDefault();
+    dropEl.classList.remove('over');
+  }));
+  dropEl.addEventListener('drop', e => addFiles(e.dataTransfer.files));
+
+  clearBtn.addEventListener('click', () => {
+    photos = [];
+    persist();
+    renderGrid();
+  });
+
+  document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => {
+    textInput.value = c.dataset.text;
+    persist();
+  }));
+  textInput.addEventListener('input', persist);
+
+  function ownText() { return textInput.value.trim() || DEFAULT_TEXT; }
+
+  async function restoreOwn() {
+    try {
+      textInput.value = localStorage.getItem(LS_TEXT) || '';
+      const saved = JSON.parse(localStorage.getItem(LS_PHOTOS) || '[]');
+      for (const src of saved.slice(0, MAX_PHOTOS)) {
+        try { photos.push({ src, img: await loadImage(src) }); } catch (e) { /* skip */ }
+      }
+    } catch (e) { /* ignore corrupt storage */ }
+    renderGrid();
+  }
+
+  // ======================================================
+  // Stage: canvases, sizing
+  // ======================================================
+  const stageEl = $('stage');
+  const bannerEl = $('banner');
+  const hintEl = $('hint');
+  const toolbarEl = $('toolbar');
+  const fx = $('fx');
+  const sky = $('sky');
+  const ctx = fx.getContext('2d');
+  const sctx = sky.getContext('2d');
+
+  let W = 0, H = 0, DPR = 1;
+  let topSafe = 0, bottomSafe = 0;
+  let running = false;
+  let stagePhotos = [];               // photos in use on the stage (own or shared)
+  let sharedView = null;              // set when opened from a share link
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = stageEl.clientWidth;
+    H = stageEl.clientHeight;
+    for (const c of [fx, sky]) {
+      c.width = Math.round(W * DPR);
+      c.height = Math.round(H * DPR);
+    }
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    sctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    drawSky();
+    measureSafe();
+  }
+
+  // Seeded so the stars do not jump when the mobile address bar shows or hides.
+  function drawSky() {
+    sctx.clearRect(0, 0, W, H);
+    let seed = 20241211;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const n = Math.floor((W * H) / 5000);
+    for (let i = 0; i < n; i++) {
+      const x = rnd() * W, y = rnd() * H;
+      const r = rnd() * 1.1 + 0.2;
+      sctx.fillStyle = `rgba(255,255,255,${(rnd() * 0.6 + 0.15).toFixed(2)})`;
+      sctx.beginPath();
+      sctx.arc(x, y, r, 0, TAU);
+      sctx.fill();
+    }
+  }
+
+  function measureSafe() {
+    const b = bannerEl.getBoundingClientRect();
+    topSafe = b.bottom + 10;
+    const t = toolbarEl.getBoundingClientRect();
+    bottomSafe = H - t.top + 10;
+    hintEl.style.bottom = (bottomSafe + 8) + 'px';   // keeps the hint above the toolbar even when it wraps
+  }
+
+  window.addEventListener('resize', () => { if (running) resize(); });
+  window.addEventListener('orientationchange', () => { if (running) setTimeout(resize, 200); });
+
+  // ======================================================
+  // Sound (synthesised, no files needed)
+  // ======================================================
+  const sound = (() => {
+    let ac = null;
+    let enabled = true;
+    let noiseBuf = null;
+
+    function unlock() {
+      if (!ac) {
+        try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ac = null; }
+      }
+      if (ac && ac.state === 'suspended') ac.resume();
+    }
+
+    function noise() {
+      if (!noiseBuf) {
+        const len = Math.floor(ac.sampleRate * 1.2);
+        noiseBuf = ac.createBuffer(1, len, ac.sampleRate);
+        const d = noiseBuf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      }
+      const s = ac.createBufferSource();
+      s.buffer = noiseBuf;
+      return s;
+    }
+
+    function whistle() {
+      if (!ac || !enabled) return;
+      const t = ac.currentTime;
+      const o = ac.createOscillator();
+      const g = ac.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(500, t);
+      o.frequency.exponentialRampToValueAtTime(1500, t + 0.6);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.05, t + 0.08);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.65);
+      o.connect(g).connect(ac.destination);
+      o.start(t);
+      o.stop(t + 0.7);
+    }
+
+    function boom() {
+      if (!ac || !enabled) return;
+      const t = ac.currentTime;
+
+      const s = noise();
+      const f = ac.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.setValueAtTime(900, t);
+      f.frequency.exponentialRampToValueAtTime(120, t + 0.7);
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.6, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+      s.connect(f).connect(g).connect(ac.destination);
+      s.start(t);
+      s.stop(t + 1);
+
+      const o = ac.createOscillator();
+      const og = ac.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(140, t);
+      o.frequency.exponentialRampToValueAtTime(40, t + 0.5);
+      og.gain.setValueAtTime(0.45, t);
+      og.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+      o.connect(og).connect(ac.destination);
+      o.start(t);
+      o.stop(t + 0.65);
+
+      for (let i = 0; i < 7; i++) {
+        const ct = t + 0.15 + Math.random() * 0.7;
+        const cs = noise();
+        const cf = ac.createBiquadFilter();
+        cf.type = 'highpass';
+        cf.frequency.value = 2500;
+        const cg = ac.createGain();
+        cg.gain.setValueAtTime(0.0001, ct);
+        cg.gain.exponentialRampToValueAtTime(0.1, ct + 0.005);
+        cg.gain.exponentialRampToValueAtTime(0.0001, ct + 0.06);
+        cs.connect(cf).connect(cg).connect(ac.destination);
+        cs.start(ct);
+        cs.stop(ct + 0.08);
+      }
+    }
+
+    return {
+      unlock, whistle, boom,
+      get enabled() { return enabled; },
+      set enabled(v) { enabled = v; },
+    };
+  })();
+
+  // ======================================================
+  // Fireworks
+  // ======================================================
+  const rockets = [];
+  const particles = [];
+  const bursts = [];        // photo frames (pending until their rocket explodes)
+  const flashes = [];
+  let paletteIdx = 0;
+  let photoOrder = [];
+  let photoCursor = 0;
+  let lastLaunch = 0;
+  let auto = false;
+  const AUTO_INTERVAL = 2200;
+  const GRAV = 170;         // px/s^2
+  const MAX_PARTICLES = 1600;
+
+  function photoRadius() {
+    return clamp(Math.min(W, H) * 0.13, 42, 84);
+  }
+
+  // Cycles through every photo in a shuffled order before repeating.
+  function nextPhoto() {
+    if (!stagePhotos.length) return null;
+    if (photoCursor >= photoOrder.length) {
+      photoOrder = stagePhotos.map((_, i) => i).sort(() => Math.random() - 0.5);
+      photoCursor = 0;
+    }
+    const p = stagePhotos[photoOrder[photoCursor++]];
+    return p ? p.img : null;
+  }
+
+  // Finds a centre for a frame of radius r near (x, y) that does not overlap any
+  // live or pending frame and stays clear of the banner and toolbar.
+  function findSpot(x, y, r, list) {
+    const pad = 30;   // room for the rings, orbiting sparkles and the scale-in overshoot
+    const minX = r + pad, maxX = W - r - pad;
+    const minY = topSafe + r + pad, maxY = H - bottomSafe - r - pad;
+    if (minX > maxX || minY > maxY) return null;
+    const fit = p => ({ x: clamp(p.x, minX, maxX), y: clamp(p.y, minY, maxY) });
+    const free = p => list.every(b => Math.hypot(p.x - b.x, p.y - b.y) >= r + b.r + pad);
+
+    const first = fit({ x, y });
+    if (free(first)) return first;
+
+    for (let step = 1; step < 70; step++) {
+      const dist = step * 10;
+      const n = Math.max(8, Math.floor(dist / 7));
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * TAU + step * 0.6;
+        const c = fit({ x: x + Math.cos(a) * dist, y: y + Math.sin(a) * dist });
+        if (free(c)) return c;
+      }
+    }
+    return null;
+  }
+
+  // Fades out the oldest fully visible frame, quickly enough (0.4s) that it is
+  // gone before any new rocket (0.55s or more in flight) can burst in its place.
+  function expireOldest() {
+    const live = bursts.filter(b => b.active && b.age < b.hold);
+    if (!live.length) return false;
+    live.sort((a, b) => b.age - a.age);
+    live[0].age = live[0].hold;
+    live[0].fade = 0.4;
+    return true;
+  }
+
+  function launch(px, py) {
+    const r = photoRadius();
+    if (bursts.length >= MAX_ACTIVE_BURSTS) expireOldest();
+
+    let spot = findSpot(px, py, r, bursts);
+    if (!spot && expireOldest()) {
+      spot = findSpot(px, py, r, bursts.filter(b => !(b.active && b.age >= b.hold)));
+    }
+
+    const tx = spot ? spot.x : clamp(px, 20, W - 20);
+    const ty = spot ? spot.y : clamp(py, topSafe + 20, H - bottomSafe - 20);
+    const color = PALETTE[paletteIdx++ % PALETTE.length];
+
+    const burst = spot ? { x: tx, y: ty, r, img: nextPhoto(), color, active: false, age: 0, hold: 4.6, fade: 1.1 } : null;
+    if (burst) bursts.push(burst);
+
+    rockets.push({
+      sx: clamp(tx + rand(-0.25, 0.25) * W, 10, W - 10),
+      sy: H + 12,
+      tx, ty, color, burst,
+      t: 0,
+      dur: rand(0.55, 0.8),
+    });
+    sound.whistle();
+    lastLaunch = performance.now();
+  }
+
+  function explode(rk) {
+    const { tx: x, ty: y, color } = rk;
+    const n = 80 + Math.floor(Math.random() * 40);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * TAU + rand(-0.08, 0.08);
+      const sp = rand(90, 270);
+      particles.push({
+        x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+        life: 1, decay: rand(0.5, 1.0), color,
+        size: rand(1.5, 3.0), glitter: Math.random() < 0.35,
+      });
+    }
+    const c2 = PALETTE[(paletteIdx + 3) % PALETTE.length];
+    for (let i = 0; i < 45; i++) {
+      const a = Math.random() * TAU;
+      const sp = rand(40, 130);
+      particles.push({
+        x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+        life: 1, decay: rand(0.8, 1.3), color: c2,
+        size: rand(1.2, 2.2), glitter: true,
+      });
+    }
+    while (particles.length > MAX_PARTICLES) particles.shift();
+    flashes.push({ x, y, a: 0.9, color });
+    if (rk.burst) rk.burst.active = true;
+    sound.boom();
+  }
+
+  const easeOutCubic = t => 1 - Math.pow(1 - t, 3);
+  const easeOutBack = t => {
+    const c1 = 1.70158, c3 = c1 + 1;
+    return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+  };
+
+  function update(dt) {
+    for (let i = rockets.length - 1; i >= 0; i--) {
+      const rk = rockets[i];
+      rk.t += dt / rk.dur;
+      const p = Math.min(1, rk.t);
+      const e = easeOutCubic(p);
+      const x = rk.sx + (rk.tx - rk.sx) * e;
+      const y = rk.sy + (rk.ty - rk.sy) * e;
+      for (let k = 0; k < 2; k++) {
+        particles.push({
+          x: x + rand(-1.5, 1.5), y: y + rand(-1.5, 1.5),
+          vx: rand(-15, 15), vy: rand(20, 60),
+          life: 0.7, decay: rand(1.8, 2.6), color: '#ffe9a8', size: rand(0.9, 1.8), glitter: false,
+        });
+      }
+      rk.x = x; rk.y = y;
+      if (p >= 1) {
+        rockets.splice(i, 1);
+        explode(rk);
+      }
+    }
+
+    const drag = Math.max(0, 1 - 1.9 * dt);
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.vx *= drag;
+      p.vy = p.vy * drag + GRAV * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= p.decay * dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    for (let i = flashes.length - 1; i >= 0; i--) {
+      flashes[i].a -= dt * 4;
+      if (flashes[i].a <= 0) flashes.splice(i, 1);
+    }
+
+    for (let i = bursts.length - 1; i >= 0; i--) {
+      const b = bursts[i];
+      if (!b.active) continue;
+      b.age += dt;
+      if (b.age >= b.hold + b.fade) bursts.splice(i, 1);
+    }
+  }
+
+  function drawPlaceholder(b, r) {
+    ctx.fillStyle = 'rgba(20, 12, 40, 0.85)';
+    ctx.fillRect(b.x - r, b.y - r, r * 2, r * 2);
+    ctx.fillStyle = b.color;
+    ctx.font = `${Math.round(r * 1.1)}px serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('♥', b.x, b.y + r * 0.08);
+  }
+
+  function drawBurst(b) {
+    let scale = 1, alpha = 1;
+    if (b.age < 0.5) scale = easeOutBack(b.age / 0.5);
+    if (b.age > b.hold) {
+      const f = Math.min(1, (b.age - b.hold) / b.fade);
+      alpha = 1 - f;
+      scale = 1 + f * 0.08;
+    }
+    const r = b.r * Math.max(0.01, scale);
+
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, alpha);
+
+    ctx.shadowColor = b.color;
+    ctx.shadowBlur = 28;
+    ctx.fillStyle = 'rgba(255,255,255,0.10)';
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, r + 5, 0, TAU);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, r, 0, TAU);
+    ctx.clip();
+    if (b.img) ctx.drawImage(b.img, b.x - r, b.y - r, r * 2, r * 2);
+    else drawPlaceholder(b, r);
+    ctx.restore();
+
+    const g = ctx.createLinearGradient(b.x - r, b.y - r, b.x + r, b.y + r);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.5, b.color);
+    g.addColorStop(1, '#ffffff');
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = g;
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, r + 1.75, 0, TAU);
+    ctx.stroke();
+
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, r + 8, 0, TAU);
+    ctx.stroke();
+
+    const base = b.age * 1.3;
+    for (let i = 0; i < 8; i++) {
+      const a = base + (i * TAU) / 8;
+      const tw = 0.5 + 0.5 * Math.sin(b.age * 7 + i * 1.7);
+      ctx.fillStyle = `rgba(255,255,255,${(0.3 + 0.6 * tw).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(b.x + Math.cos(a) * (r + 8), b.y + Math.sin(a) * (r + 8), 1 + tw * 1.4, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function draw() {
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = 'rgba(0,0,0,0.24)';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.globalCompositeOperation = 'lighter';
+    for (const f of flashes) {
+      const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, 140);
+      g.addColorStop(0, `rgba(255,255,255,${(f.a * 0.5).toFixed(3)})`);
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(f.x - 140, f.y - 140, 280, 280);
+    }
+    for (const p of particles) {
+      const a = p.glitter ? p.life * rand(0.3, 1) : p.life;
+      ctx.globalAlpha = clamp(a, 0, 1);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, TAU);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    for (const rk of rockets) {
+      if (rk.x === undefined) continue;
+      ctx.fillStyle = '#fff6d6';
+      ctx.beginPath();
+      ctx.arc(rk.x, rk.y, 2.2, 0, TAU);
+      ctx.fill();
+    }
+
+    ctx.globalCompositeOperation = 'source-over';
+    for (const b of bursts) if (b.active) drawBurst(b);
+  }
+
+  let lastTs = 0;
+  function loop(ts) {
+    if (!running) return;
+    const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0.016;
+    lastTs = ts;
+    update(dt);
+    draw();
+    if (auto && ts - lastLaunch > AUTO_INTERVAL) {
+      launch(rand(W * 0.15, W * 0.85), rand(topSafe + 40, H - bottomSafe - 60));
+    }
+    requestAnimationFrame(loop);
+  }
+
+  // ======================================================
+  // Enter / leave the stage
+  // ======================================================
+  const editBtn = $('editBtn');
+  const stageShareBtn = $('stageShareBtn');
+
+  function setBanner(text) {
+    bannerEl.textContent = text;
+    measureSafe();
+  }
+
+  function enterStage(list, text) {
+    stagePhotos = list;
+    photoOrder = [];
+    photoCursor = 0;
+    rockets.length = particles.length = bursts.length = flashes.length = 0;
+    bannerEl.textContent = text;
+    hintEl.textContent = 'Tap anywhere to light a firework';
+    hintEl.classList.remove('hide');
+    editBtn.textContent = sharedView ? 'Make your own' : 'Edit';
+    stageShareBtn.hidden = !!sharedView;
+    document.body.classList.add('playing');
+    stageEl.classList.add('on');
+    lastTs = 0;
+    lastLaunch = performance.now();
+    running = true;
+    resize();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => running && measureSafe());
+    requestAnimationFrame(loop);
+    sound.unlock();
+  }
+
+  function leaveStage() {
+    running = false;
+    document.body.classList.remove('playing');
+    stageEl.classList.remove('on');
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    if ((document.fullscreenElement || document.webkitFullscreenElement) && exit) {
+      try { exit.call(document); } catch (e) { /* ignore */ }
+    }
+  }
+
+  startBtn.addEventListener('click', () => enterStage(photos, ownText()));
+
+  editBtn.addEventListener('click', () => {
+    if (sharedView) {
+      sharedView = null;
+      history.replaceState(null, '', location.pathname + location.search);
+    }
+    leaveStage();
+  });
+
+  const soundBtn = $('soundBtn');
+  soundBtn.addEventListener('click', () => {
+    sound.enabled = !sound.enabled;
+    soundBtn.classList.toggle('active', sound.enabled);
+    if (sound.enabled) sound.unlock();
+  });
+
+  const autoBtn = $('autoBtn');
+  autoBtn.addEventListener('click', () => {
+    auto = !auto;
+    autoBtn.classList.toggle('active', auto);
+    if (auto) {
+      hintEl.classList.add('hide');
+      lastLaunch = 0;
+    }
+  });
+
+  const fsBtn = $('fsBtn');
+  if (document.fullscreenEnabled || document.webkitFullscreenEnabled) {
+    fsBtn.hidden = false;
+    fsBtn.addEventListener('click', () => {
+      const el = document.documentElement;
+      if (document.fullscreenElement || document.webkitFullscreenElement) {
+        (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      } else {
+        (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
+      }
+    });
+  }
+
+  stageEl.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    e.preventDefault();
+    sound.unlock();
+    hintEl.classList.add('hide');
+    launch(e.clientX, e.clientY);
+  });
+  stageEl.addEventListener('contextmenu', e => e.preventDefault());
+  document.addEventListener('gesturestart', e => e.preventDefault());
+
+  // ======================================================
+  // Sharing: photos + text are committed to the GitHub repo that
+  // hosts this page, under shares/<id>/, and the link points at them.
+  // ======================================================
+  const shareModal = $('shareModal');
+  const shareSetup = $('shareSetup');
+  const shareProgress = $('shareProgress');
+  const shareDone = $('shareDone');
+  const shareErr = $('shareErr');
+  const shareBar = $('shareBar');
+  const shareStatus = $('shareStatus');
+  const shareUrlEl = $('shareUrl');
+  const ghToken = $('ghToken');
+  const ghRepo = $('ghRepo');
+  const ghBranch = $('ghBranch');
+  const shareCreate = $('shareCreate');
+  const shareForget = $('shareForget');
+  const shareNative = $('shareNative');
+  let currentShareUrl = '';
+
+  function ghConfig() {
+    try { return JSON.parse(localStorage.getItem(LS_GH) || '{}'); } catch (e) { return {}; }
+  }
+
+  // On GitHub Pages the hosting repository can be read off the address.
+  function guessRepo() {
+    const m = location.hostname.match(/^([^.]+)\.github\.io$/i);
+    if (!m) return '';
+    const seg = location.pathname.split('/').filter(Boolean)[0];
+    return seg && !/\.html?$/i.test(seg) ? `${m[1]}/${seg}` : `${m[1]}/${m[1]}.github.io`;
+  }
+
+  function showSharePane(which) {
+    shareSetup.hidden = which !== 'setup';
+    shareProgress.hidden = which !== 'progress';
+    shareDone.hidden = which !== 'done';
+  }
+
+  function openShare() {
+    const cfg = ghConfig();
+    ghToken.value = cfg.token || '';
+    ghRepo.value = cfg.repo || guessRepo();
+    ghBranch.value = cfg.branch || '';
+    shareForget.hidden = !cfg.token;
+    $('shareSteps').hidden = !!cfg.token;
+    shareErr.textContent = '';
+    shareCreate.disabled = false;
+    showSharePane('setup');
+    shareModal.hidden = false;
+  }
+
+  function closeShare() { shareModal.hidden = true; }
+
+  $('shareOpen').addEventListener('click', openShare);
+  stageShareBtn.addEventListener('click', openShare);
+  $('shareClose').addEventListener('click', closeShare);
+  shareModal.addEventListener('click', e => { if (e.target === shareModal) closeShare(); });
+
+  shareForget.addEventListener('click', () => {
+    localStorage.removeItem(LS_GH);
+    ghToken.value = '';
+    shareForget.hidden = true;
+    $('shareSteps').hidden = false;
+  });
+
+  function friendlyError(status, msg) {
+    if (status === 401) return 'GitHub rejected the token. Check it was copied fully and has not expired.';
+    if (status === 403) return 'The token is not allowed to write to this repository. It needs Contents: Read and write for exactly this repository. (' + msg + ')';
+    if (status === 404) return 'Repository or branch not found, or the token cannot see it. Check owner/repo and branch.';
+    return 'GitHub said: ' + msg;
+  }
+
+  async function gh(cfg, method, path, body) {
+    const res = await fetch('https://api.github.com' + path, {
+      method,
+      headers: {
+        Authorization: 'Bearer ' + cfg.token,
+        Accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (!res.ok) {
+      let msg = res.status + ' ' + res.statusText;
+      try { const j = await res.json(); if (j.message) msg = j.message; } catch (e) { /* keep status text */ }
+      throw new Error(friendlyError(res.status, msg));
+    }
+    return res.status === 204 ? null : res.json();
+  }
+
+  // Base64 JPEG for a photo: straight from its data URL, or re-encoded from a remote image.
+  function photoBase64(p) {
+    let src = p.src;
+    if (!src.startsWith('data:')) {
+      const c = document.createElement('canvas');
+      c.width = c.height = PHOTO_SIZE;
+      c.getContext('2d').drawImage(p.img, 0, 0, PHOTO_SIZE, PHOTO_SIZE);
+      src = c.toDataURL('image/jpeg', 0.86);
+    }
+    return src.slice(src.indexOf(',') + 1);
+  }
+
+  async function createShare(cfg, text, list, onProgress) {
+    const [owner, repo] = cfg.repo.split('/');
+    let branch = cfg.branch;
+    if (!branch) {
+      onProgress(0, list.length, 'Checking repository...');
+      branch = (await gh(cfg, 'GET', `/repos/${owner}/${repo}`)).default_branch;
+    }
+    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const dir = `shares/${id}`;
+
+    // Upload blobs a few at a time; blobs never conflict with each other.
+    const entries = [];
+    const queue = list.map((p, i) => ({ p, i }));
+    let done = 0;
+    onProgress(0, list.length);
+    async function worker() {
+      while (queue.length) {
+        const { p, i } = queue.shift();
+        const blob = await gh(cfg, 'POST', `/repos/${owner}/${repo}/git/blobs`, { content: photoBase64(p), encoding: 'base64' });
+        entries[i] = { path: `${dir}/${i + 1}.jpg`, mode: '100644', type: 'blob', sha: blob.sha };
+        onProgress(++done, list.length);
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(4, queue.length) }, worker));
+
+    const manifest = { v: 1, text, created: new Date().toISOString(), photos: list.map((_, i) => `${i + 1}.jpg`) };
+    entries.push({ path: `${dir}/manifest.json`, mode: '100644', type: 'blob', content: JSON.stringify(manifest) });
+
+    // One commit for everything; retried if the branch moved meanwhile.
+    onProgress(list.length, list.length, 'Creating link...');
+    for (let attempt = 0; ; attempt++) {
+      const br = await gh(cfg, 'GET', `/repos/${owner}/${repo}/branches/${encodeURIComponent(branch)}`);
+      const tree = await gh(cfg, 'POST', `/repos/${owner}/${repo}/git/trees`, { base_tree: br.commit.commit.tree.sha, tree: entries });
+      const commit = await gh(cfg, 'POST', `/repos/${owner}/${repo}/git/commits`, { message: `Celebrate share ${id}`, tree: tree.sha, parents: [br.commit.sha] });
+      try {
+        await gh(cfg, 'PATCH', `/repos/${owner}/${repo}/git/refs/heads/${branch}`, { sha: commit.sha });
+        return { id, owner, repo, branch };
+      } catch (e) {
+        if (attempt >= 2) throw e;
+      }
+    }
+  }
+
+  function buildShareUrl(s) {
+    const base = location.origin + location.pathname;
+    let hash = `#s=${s.id}&r=${s.owner}/${s.repo}`;
+    if (s.branch !== 'main') hash += `&b=${encodeURIComponent(s.branch)}`;
+    return base + hash;
+  }
+
+  shareCreate.addEventListener('click', async () => {
+    shareErr.textContent = '';
+    const cfg = { token: ghToken.value.trim(), repo: ghRepo.value.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\/+$/, ''), branch: ghBranch.value.trim() };
+    if (!cfg.token) { shareErr.textContent = 'Paste a GitHub token first.'; return; }
+    if (!/^[\w.-]+\/[\w.-]+$/.test(cfg.repo)) { shareErr.textContent = 'Repository must look like owner/repo.'; return; }
+
+    const list = sharedView ? stagePhotos : photos;
+    const text = sharedView ? bannerEl.textContent : ownText();
+    shareCreate.disabled = true;
+    showSharePane('progress');
+    try {
+      const result = await createShare(cfg, text, list, (done, total, label) => {
+        shareBar.style.width = (total ? (done / total) * 90 : 90) + '%';
+        shareStatus.textContent = label || (total ? `Uploading photo ${Math.min(done + 1, total)} of ${total}...` : 'Preparing...');
+      });
+      shareBar.style.width = '100%';
+      localStorage.setItem(LS_GH, JSON.stringify({ ...cfg, branch: result.branch }));
+      currentShareUrl = buildShareUrl(result);
+      shareUrlEl.value = currentShareUrl;
+      shareNative.hidden = !navigator.share;
+      showSharePane('done');
+    } catch (e) {
+      shareErr.textContent = e && e.name === 'SecurityError'
+        ? 'These photos came from another site and cannot be re-shared from here.'
+        : (e && e.message) || 'Something went wrong.';
+      shareCreate.disabled = false;
+      showSharePane('setup');
+    }
+  });
+
+  function shareMessage() {
+    const text = sharedView ? bannerEl.textContent : ownText();
+    return `${text}\nOpen this on your phone and tap the screen:\n${currentShareUrl}`;
+  }
+
+  $('shareWa').addEventListener('click', () => {
+    window.open('https://wa.me/?text=' + encodeURIComponent(shareMessage()), '_blank', 'noopener');
+  });
+
+  shareNative.addEventListener('click', async () => {
+    try {
+      await navigator.share({ title: 'Celebrate', text: shareMessage().replace(currentShareUrl, '').trim(), url: currentShareUrl });
+    } catch (e) { /* user cancelled */ }
+  });
+
+  $('shareCopy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(currentShareUrl);
+      $('shareCopy').textContent = 'Copied';
+    } catch (e) {
+      shareUrlEl.focus();
+      shareUrlEl.select();
+    }
+    setTimeout(() => { $('shareCopy').textContent = 'Copy link'; }, 1600);
+  });
+
+  // ---- Opening a shared link ----
+  function parseShareHash() {
+    const h = location.hash.replace(/^#/, '');
+    if (!h) return null;
+    const p = new URLSearchParams(h);
+    const id = p.get('s'), repo = p.get('r'), branch = p.get('b') || 'main';
+    if (!id || !repo || !/^[a-z0-9]+$/i.test(id) || !/^[\w.-]+\/[\w.-]+$/.test(repo)) return null;
+    return { id, repo, branch };
+  }
+
+  async function loadShare(sh) {
+    // raw.githubusercontent.com serves new files at once; the Pages copy follows after deploy.
+    const bases = [
+      `https://raw.githubusercontent.com/${sh.repo}/${sh.branch}/shares/${sh.id}/`,
+      new URL(`shares/${sh.id}/`, location.origin + location.pathname).href,
+    ];
+    let lastErr = null;
+    for (const base of bases) {
+      try {
+        const res = await fetch(base + 'manifest.json', { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const m = await res.json();
+        const names = Array.isArray(m.photos) ? m.photos.slice(0, MAX_PHOTOS) : [];
+        const imgs = await Promise.all(names.map(n => loadImage(base + encodeURIComponent(String(n)), true).catch(() => null)));
+        return { text: String(m.text || DEFAULT_TEXT).slice(0, 60), photos: imgs.filter(Boolean).map(img => ({ src: img.src, img })) };
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    throw lastErr || new Error('not found');
+  }
+
+  async function boot() {
+    const sh = parseShareHash();
+    if (sh) {
+      sharedView = sh;
+      enterStage([], '');
+      hintEl.textContent = 'Loading photos...';
+      try {
+        const data = await loadShare(sh);
+        if (!sharedView) return;                 // viewer already left
+        stagePhotos = data.photos;
+        photoOrder = [];
+        photoCursor = 0;
+        setBanner(data.text);
+        hintEl.textContent = 'Tap anywhere to light a firework';
+      } catch (e) {
+        if (!sharedView) return;
+        setBanner(DEFAULT_TEXT);
+        hintEl.textContent = 'The photos for this link are not ready yet. Try again in a minute, or just tap anywhere.';
+      }
+      restoreOwn();
+      return;
+    }
+    await restoreOwn();
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>
