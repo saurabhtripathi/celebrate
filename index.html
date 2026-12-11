@@ -198,6 +198,40 @@
   }
   #hint.hide { opacity: 0; }
   @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+  #cta {
+    position: absolute;
+    left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 26px;
+    pointer-events: none;
+    z-index: 2;
+    text-align: center;
+    transition: opacity .5s;
+  }
+  #cta.hide { opacity: 0; }
+  .cta-dot {
+    position: relative;
+    width: 64px; height: 64px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #fff 0%, rgba(255,209,102,.9) 38%, rgba(255,209,102,0) 70%);
+    animation: ctaBeat 1.6s ease-in-out infinite;
+  }
+  .cta-dot::before, .cta-dot::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+    border-radius: 50%;
+    border: 2px solid rgba(255,209,102,.85);
+    animation: ctaRing 1.6s ease-out infinite;
+  }
+  .cta-dot::after { animation-delay: .8s; }
+  @keyframes ctaRing { 0% { transform: scale(.7); opacity: .9; } 100% { transform: scale(2.3); opacity: 0; } }
+  @keyframes ctaBeat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+  .cta-text strong { display: block; font-size: 24px; font-weight: 600; letter-spacing: .3px; text-shadow: 0 2px 14px rgba(0,0,0,.7); }
+  .cta-text span { font-size: 14px; opacity: .85; text-shadow: 0 1px 8px rgba(0,0,0,.7); }
   .toolbar {
     position: absolute;
     left: 0; right: 0;
@@ -311,7 +345,11 @@
   <canvas id="sky"></canvas>
   <canvas id="fx"></canvas>
   <div id="banner">Happy Anniversary</div>
-  <div id="hint">Tap anywhere to light a firework</div>
+  <div id="hint" class="hide"></div>
+  <div id="cta" class="hide">
+    <div class="cta-dot"></div>
+    <div class="cta-text"><strong>Tap anywhere</strong><span>to light a firework</span></div>
+  </div>
   <div class="toolbar" id="toolbar">
     <button type="button" id="editBtn">Edit</button>
     <button type="button" id="stageShareBtn">Share</button>
@@ -535,6 +573,7 @@
   const stageEl = $('stage');
   const bannerEl = $('banner');
   const hintEl = $('hint');
+  const ctaEl = $('cta');
   const toolbarEl = $('toolbar');
   const fx = $('fx');
   const sky = $('sky');
@@ -575,6 +614,13 @@
       sctx.arc(x, y, r, 0, TAU);
       sctx.fill();
     }
+  }
+
+  function showCta(on) { ctaEl.classList.toggle('hide', !on); }
+
+  function status(msg) {
+    hintEl.textContent = msg || '';
+    hintEl.classList.toggle('hide', !msg);
   }
 
   function measureSafe() {
@@ -975,22 +1021,28 @@
   // ======================================================
   const editBtn = $('editBtn');
   const stageShareBtn = $('stageShareBtn');
+  const soundBtn = $('soundBtn');
+  const autoBtn = $('autoBtn');
+  const fsBtn = $('fsBtn');
+  const fsSupported = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
 
   function setBanner(text) {
     bannerEl.textContent = text;
     measureSafe();
   }
 
-  function enterStage(list, text) {
+  function enterStage(list, text, ready = true) {
     stagePhotos = list;
     photoOrder = [];
     photoCursor = 0;
     rockets.length = particles.length = bursts.length = flashes.length = 0;
     bannerEl.textContent = text;
-    hintEl.textContent = 'Tap anywhere to light a firework';
-    hintEl.classList.remove('hide');
-    editBtn.textContent = albumView ? 'Make your own' : 'Edit';
-    stageShareBtn.hidden = false;
+    status('');
+    showCta(ready);
+    // Someone opening a shared link only gets the fireworks and a mute button.
+    const viewer = !!albumView;
+    editBtn.hidden = stageShareBtn.hidden = autoBtn.hidden = viewer;
+    fsBtn.hidden = viewer || !fsSupported;
     document.body.classList.add('playing');
     stageEl.classList.add('on');
     lastTs = 0;
@@ -1022,26 +1074,22 @@
     leaveStage();
   });
 
-  const soundBtn = $('soundBtn');
   soundBtn.addEventListener('click', () => {
     sound.enabled = !sound.enabled;
     soundBtn.classList.toggle('active', sound.enabled);
     if (sound.enabled) sound.unlock();
   });
 
-  const autoBtn = $('autoBtn');
   autoBtn.addEventListener('click', () => {
     auto = !auto;
     autoBtn.classList.toggle('active', auto);
     if (auto) {
-      hintEl.classList.add('hide');
+      showCta(false);
       lastLaunch = 0;
     }
   });
 
-  const fsBtn = $('fsBtn');
-  if (document.fullscreenEnabled || document.webkitFullscreenEnabled) {
-    fsBtn.hidden = false;
+  if (fsSupported) {
     fsBtn.addEventListener('click', () => {
       const el = document.documentElement;
       if (document.fullscreenElement || document.webkitFullscreenElement) {
@@ -1056,7 +1104,7 @@
     if (e.target.closest('button')) return;
     e.preventDefault();
     sound.unlock();
-    hintEl.classList.add('hide');
+    showCta(false);
     launch(e.clientX, e.clientY);
   });
   stageEl.addEventListener('contextmenu', e => e.preventDefault());
@@ -1182,21 +1230,17 @@
     shareNote.textContent = '';
     shareSteps.hidden = true;
     shareResult.hidden = true;
-    shareHow.hidden = !!albumView;
-    if (albumView) {
-      showShareResult({ name: albumView.name, url: location.href, text: bannerEl.textContent });
-    } else {
-      if (!albumInput.value) albumInput.value = localStorage.getItem(LS_ALBUM) || '';
-      shareCreate.disabled = false;
-      shareCreate.textContent = 'Create album file';
-      try {
-        const last = JSON.parse(localStorage.getItem(LS_LAST_SHARE) || 'null');
-        if (last && last.url) {
-          showShareResult(last);
-          shareNote.textContent = `Last link created, for album "${last.name}".`;
-        }
-      } catch (e) { /* ignore */ }
-    }
+    shareHow.hidden = false;
+    if (!albumInput.value) albumInput.value = localStorage.getItem(LS_ALBUM) || '';
+    shareCreate.disabled = false;
+    shareCreate.textContent = 'Create album file';
+    try {
+      const last = JSON.parse(localStorage.getItem(LS_LAST_SHARE) || 'null');
+      if (last && last.url) {
+        showShareResult(last);
+        shareNote.textContent = `Last link created, for album "${last.name}".`;
+      }
+    } catch (e) { /* ignore */ }
     shareModal.hidden = false;
   }
 
@@ -1361,7 +1405,7 @@
       if (r.ok) bundle = parseBundle(await r.arrayBuffer());
     } catch (e) { /* no bundle */ }
     if (bundle) {
-      hintEl.textContent = 'Unlocking...';
+      status('Unlocking...');
       return unlockBundle(bundle, al);
     }
     return loadPlainAlbum(al, base);
@@ -1371,8 +1415,8 @@
     const al = parseAlbumHash();
     if (al) {
       albumView = al;
-      enterStage([], al.text || '');
-      hintEl.textContent = 'Loading photos...';
+      enterStage([], al.text || '', false);
+      status('Loading photos...');
       const data = await loadAlbum(al);
       if (!albumView) return;                    // viewer already left
       if (data) {
@@ -1380,14 +1424,12 @@
         photoOrder = [];
         photoCursor = 0;
         setBanner(data.text);
-        hintEl.textContent = data.photos.length
-          ? 'Tap anywhere to light a firework'
-          : `No photos found in albums/${al.name}/ yet. Tap anywhere for hearts.`;
+        status(data.photos.length ? '' : `No photos found in albums/${al.name}/ yet.`);
       } else {
         setBanner(DEFAULT_TEXT);
-        hintEl.textContent = 'Tap anywhere for hearts.';
+        status('');
       }
-      restoreOwn();
+      showCta(true);
       return;
     }
     await restoreOwn();
