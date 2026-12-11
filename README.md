@@ -2,7 +2,7 @@
 
 A small web app for phones. Add a message such as "Happy Anniversary" and up to 20 photos, then tap the screen: a firework shoots up and bursts, with one of the photos in a glowing circular frame at its centre. Tap many times for many fireworks, each with a different photo. Frames never overlap each other, the message, or the controls.
 
-The whole app is one file, `index.html`, with no build step and no backend. It is meant to be hosted on GitHub Pages.
+The whole app is one file, `index.html`, with no build step and no backend. It is hosted on GitHub Pages at https://saurabhtripathi.github.io/celebrate/.
 
 ## Features
 
@@ -13,54 +13,57 @@ The whole app is one file, `index.html`, with no build step and no backend. It i
 - Frames are placed so they never overlap; if the tapped spot is taken, the firework is aimed at the nearest free spot.
 - Synthesised launch whistle, boom and crackle (no audio files). Sound can be toggled.
 - Auto mode launches a firework every couple of seconds.
-- Share as a link: your message and photos are saved to your GitHub repository and the link opens the fireworks with them on any phone. Includes a WhatsApp button, the phone's native share sheet, and copy link.
+- Private sharing: the message and photos are encrypted into one file that lives in this repository. The link opens the fireworks on any phone, and only people with the link, or the password you choose, can see the photos.
 - Works as a home-screen app on iPhone and Android (Add to Home Screen).
 
 ## Using it
 
-1. Open the page on your phone.
+1. Open the page on your phone or computer.
 2. Type a message or tap a preset.
-3. Tap the photo box and pick up to 20 photos.
+3. Tap the photo box and pick up to 20 photos (on a computer you can also drag them in).
 4. Tap Start celebrating, then tap the screen anywhere.
 5. Use Edit to change the photos or message, Sound to mute, Auto for a hands-free show.
 
-Photos are stored only in your browser (localStorage) unless you create a share link.
+Photos stay in your browser (localStorage) unless you create a share file.
 
-## Sharing via WhatsApp
+## Sharing a private link
 
-Because the app is a static page, the shared photos need somewhere to live. Celebrate uses the GitHub repository that hosts the page: when you create a link, it commits the cropped photos and a small `manifest.json` into `shares/<id>/` on your branch, and the link points at them. The recipient's phone loads them straight from GitHub.
+The app is a static page, so the shared photos have to live somewhere. They live in this repository, but encrypted: the app packs the message and photos into one file, `album.bin`, using AES-256-GCM with a key derived from your password (PBKDF2, 200,000 rounds), all in the browser with the standard Web Crypto API. Nothing readable is ever stored on GitHub, and the key never leaves the link or your recipients.
 
-One-time setup on your phone:
+To create a link, best done on a computer with the repository checked out:
 
-1. Tap Share as a link.
-2. Follow the link to create a fine-grained personal access token on GitHub. Under Repository access choose Only select repositories and pick this repository. Under Permissions set Contents to Read and write. Generate the token and copy it.
-3. Paste the token. The repository field is filled in from the page address when hosted on GitHub Pages; the branch can be left blank to use the default branch.
-4. Tap Create link. Photos upload in parallel and are committed in a single commit.
-5. Tap Share on WhatsApp, or use Share... for the phone's share sheet, or Copy link.
+1. Open the app, add the photos and message, and tap Share as a link.
+2. Choose an album folder name, for example `anniversary`.
+3. Optionally set a password. Leave it blank and the link itself becomes the key: a random secret is placed after the `#` in the link, which browsers never send to any server, so only people who have the link can open it. With a password, recipients are asked for it when they open the link.
+4. Tap Create album file. The browser downloads `album.bin` and shows the link.
+5. Put `album.bin` into `albums/<folder name>/` in the repository, commit and push. The link works about a minute later.
+6. Share the link with the WhatsApp button, the phone's share sheet, or Copy link. The app remembers the last link you created.
 
-The token is kept in the browser on that device only. Tap Forget token on this device to remove it, and revoke it on GitHub if the phone is lost.
+The link looks like `https://saurabhtripathi.github.io/celebrate/#a=anniversary&k=...` (link-only) or `https://saurabhtripathi.github.io/celebrate/#a=anniversary` (password).
 
 Notes:
 
-- The repository must be public so that recipients can load the photos without signing in (GitHub Pages for personal accounts requires this anyway).
-- Anyone who has the link can open it. The photos are public files in your repository under `shares/`. Delete a folder there to take a link down.
-- The link works immediately after creation via `raw.githubusercontent.com`; the copy served by GitHub Pages catches up after the next Pages deploy, about a minute later.
-- Each share adds the photos to the repository history, roughly 50 to 100 KB per photo.
+- Anyone who has the full link (or the password) can open it and forward it; that is the nature of a link.
+- To take an album down, delete its folder from the repository.
+- Re-creating an album file generates a new key, so share the new link after replacing the file.
+- Twenty photos make a file of roughly 1 to 1.5 MB.
+
+### Plain albums
+
+An unencrypted folder also works, for photos you do not mind being public: put `1.jpg`, `2.jpg`, and so on into `albums/<name>/` (or list other file names, one per line, in `photos.txt`), add an optional `message.txt`, and push. The link is `.../celebrate/#a=<name>`; `&t=Your%20text` in the link overrides the message. Photos of any size and shape are cropped on the fly.
 
 ## Hosting on GitHub Pages
 
-1. Create a public repository, for example `celebrate`.
-2. Copy `index.html` and `README.md` into it, commit and push.
-3. In the repository settings open Pages, choose Deploy from a branch, select the branch and the root folder, and save.
-4. After a minute the app is live at `https://<your-username>.github.io/celebrate/`.
+The site is published from the `main` branch root of this repository. To update the app, push a new `index.html`; Pages redeploys in about a minute.
 
-To update the app, push a new `index.html`.
+To host your own copy: create a public repository, add `index.html`, and in the repository settings under Pages choose Deploy from a branch, the branch, and the root folder.
 
 ## Development
 
-Open `index.html` in a browser. For the share feature during local development, fill in the repository as `owner/repo` by hand, since it cannot be read from a `localhost` address. Shared links created locally still work because they carry the repository name.
+Open `index.html` in a browser for the fireworks and the form. Opening albums needs the page served over HTTP (any static server), because browsers do not allow `fetch` on `file://` pages.
 
 Browser notes:
 
 - Sound starts after the first tap, as browsers require a user gesture before playing audio.
 - Full screen is offered where the browser supports it; iPhone Safari does not, so use Add to Home Screen there for a full-screen experience.
+- Encryption needs a secure page: https or localhost.

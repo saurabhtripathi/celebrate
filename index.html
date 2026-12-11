@@ -262,13 +262,13 @@
   .wa { background: var(--wa); color: #06281a; box-shadow: 0 10px 30px rgba(37,211,102,.3); }
   .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
   .row2 .secondary { margin-top: 0; }
-  .bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); overflow: hidden; margin: 18px 0 10px; }
-  .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ffd166, #ff6b9d); transition: width .3s; }
-  .status { font-size: 13px; opacity: .8; text-align: center; }
-  .err { color: #ff8f8f; font-size: 13px; margin-top: 12px; line-height: 1.5; }
-  .err:empty { display: none; }
-  #shareUrl { margin-top: 4px; font-size: 13px; opacity: .9; }
-  .forget { display: block; margin: 14px auto 0; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; background: rgba(255,255,255,.1); padding: 1px 5px; border-radius: 5px; }
+  #shareUrl { margin-top: 16px; font-size: 13px; opacity: .9; }
+  .err { color: #ff8f8f; font-size: 13px; margin-top: 10px; line-height: 1.5; }
+  .err:empty, .note:empty { display: none; }
+  .sheet .steps { margin-top: 16px; }
+  .sheet .primary:disabled, .sheet .secondary:disabled { opacity: .45; box-shadow: none; cursor: default; }
+  .sheet .primary:disabled:active, .sheet .secondary:disabled:active { transform: none; }
 </style>
 </head>
 <body>
@@ -328,50 +328,46 @@
       <button type="button" class="close" id="shareClose" aria-label="Close">&times;</button>
     </div>
 
-    <div id="shareSetup">
+    <div id="shareHow">
       <p class="help">
-        The link opens the fireworks with your message and photos on any phone.
-        Your photos are saved into your own GitHub repository (the one hosting this page), so nothing else is needed.
-        One-time setup: paste a GitHub token that is allowed to write to that repository.
+        Your message and photos are packed into one encrypted file that you add to this app's repository.
+        Nobody can open it without the link or the password, not even on GitHub.
       </p>
-      <ol class="steps" id="shareSteps">
-        <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Create a fine-grained token</a> on GitHub.</li>
-        <li>Repository access: Only select repositories, pick this app's repository.</li>
-        <li>Permissions: Contents, set to Read and write. Generate and copy it.</li>
+      <label class="field" for="albumName">Album folder name</label>
+      <input id="albumName" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="anniversary">
+      <label class="field" for="albumPass">Password (optional)</label>
+      <input id="albumPass" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Leave blank: the link itself is the key">
+      <button type="button" class="primary" id="shareCreate">Create album file</button>
+      <ol class="steps" id="shareSteps" hidden>
+        <li>Put the downloaded <code>album.bin</code> into <code>albums/&lt;folder name&gt;/</code> in the repository.</li>
+        <li>Commit and push. The link works about a minute later.</li>
       </ol>
-      <label class="field" for="ghToken">GitHub token</label>
-      <input id="ghToken" type="password" autocomplete="off" placeholder="github_pat_...">
-      <div class="row">
-        <div>
-          <label class="field" for="ghRepo">Repository</label>
-          <input id="ghRepo" type="text" autocomplete="off" autocapitalize="off" placeholder="owner/repo">
-        </div>
-        <div>
-          <label class="field" for="ghBranch">Branch</label>
-          <input id="ghBranch" type="text" autocomplete="off" autocapitalize="off" placeholder="default">
-        </div>
-      </div>
-      <button type="button" class="primary" id="shareCreate">Create link</button>
-      <button type="button" class="linkbtn forget" id="shareForget" hidden>Forget token on this device</button>
     </div>
 
-    <div id="shareProgress" hidden>
-      <div class="bar"><i id="shareBar"></i></div>
-      <p class="status" id="shareStatus">Preparing...</p>
-    </div>
-
-    <div id="shareDone" hidden>
-      <p class="help">Your link is ready. Anyone who opens it sees the fireworks with your photos.</p>
+    <div id="shareResult" hidden>
       <input id="shareUrl" type="text" readonly>
       <button type="button" class="primary wa" id="shareWa">Share on WhatsApp</button>
       <div class="row2">
         <button type="button" class="secondary" id="shareNative">Share...</button>
         <button type="button" class="secondary" id="shareCopy">Copy link</button>
       </div>
-      <p class="note">Photos are stored publicly in your repository under shares/. Delete that folder to take a link down.</p>
     </div>
-
+    <p class="note" id="shareNote"></p>
     <p class="err" id="shareErr"></p>
+  </div>
+</div>
+
+<!-- ============ Password prompt for private albums ============ -->
+<div class="modal" id="pwModal" hidden>
+  <div class="sheet" role="dialog" aria-labelledby="pwTitle">
+    <div class="sheet-head">
+      <strong id="pwTitle">This celebration is private</strong>
+      <button type="button" class="close" id="pwClose" aria-label="Close">&times;</button>
+    </div>
+    <p class="help" id="pwHelp">Enter the password to open it.</p>
+    <input id="pwInput" type="password" autocomplete="current-password" placeholder="Password">
+    <button type="button" class="primary" id="pwOpen">Open</button>
+    <p class="err" id="pwErr"></p>
   </div>
 </div>
 
@@ -385,7 +381,6 @@
   const DEFAULT_TEXT = 'Happy Anniversary';
   const LS_TEXT = 'celebrate.text';
   const LS_PHOTOS = 'celebrate.photos';
-  const LS_GH = 'celebrate.github';
   const TAU = Math.PI * 2;
   const PALETTE = ['#ffd166', '#ff6b9d', '#7ae7ff', '#c3f584', '#ffa94d', '#d4a5ff', '#fff3b0', '#ff8fab'];
 
@@ -393,10 +388,9 @@
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const rand = (a, b) => a + Math.random() * (b - a);
 
-  function loadImage(src, cors) {
+  function loadImage(src) {
     return new Promise((resolve, reject) => {
       const im = new Image();
-      if (cors) im.crossOrigin = 'anonymous';
       im.onload = () => resolve(im);
       im.onerror = reject;
       im.src = src;
@@ -420,18 +414,19 @@
 
   function note(msg) { noteEl.textContent = msg || ''; }
 
-  // Centre-crop to a square and downscale, so 20 photos stay light in memory and storage.
+  // Centre-crops to a square and downscales, so 20 photos stay light in memory and storage.
+  function toSquare(im) {
+    const side = Math.min(im.naturalWidth, im.naturalHeight);
+    const c = document.createElement('canvas');
+    c.width = c.height = PHOTO_SIZE;
+    c.getContext('2d').drawImage(im, (im.naturalWidth - side) / 2, (im.naturalHeight - side) / 2, side, side, 0, 0, PHOTO_SIZE, PHOTO_SIZE);
+    return c;
+  }
+
   async function fileToSquare(file) {
     const url = URL.createObjectURL(file);
     try {
-      const im = await loadImage(url);
-      const s = Math.min(im.naturalWidth, im.naturalHeight);
-      const sx = (im.naturalWidth - s) / 2;
-      const sy = (im.naturalHeight - s) / 2;
-      const c = document.createElement('canvas');
-      c.width = c.height = PHOTO_SIZE;
-      c.getContext('2d').drawImage(im, sx, sy, s, s, 0, 0, PHOTO_SIZE, PHOTO_SIZE);
-      return c.toDataURL('image/jpeg', 0.86);
+      return toSquare(await loadImage(url)).toDataURL('image/jpeg', 0.86);
     } finally {
       URL.revokeObjectURL(url);
     }
@@ -549,7 +544,7 @@
   let topSafe = 0, bottomSafe = 0;
   let running = false;
   let stagePhotos = [];               // photos in use on the stage (own or shared)
-  let sharedView = null;              // set when opened from a share link
+  let albumView = null;              // set when opened from a share link
 
   function resize() {
     DPR = Math.min(window.devicePixelRatio || 1, 2);
@@ -993,8 +988,8 @@
     bannerEl.textContent = text;
     hintEl.textContent = 'Tap anywhere to light a firework';
     hintEl.classList.remove('hide');
-    editBtn.textContent = sharedView ? 'Make your own' : 'Edit';
-    stageShareBtn.hidden = !!sharedView;
+    editBtn.textContent = albumView ? 'Make your own' : 'Edit';
+    stageShareBtn.hidden = false;
     document.body.classList.add('playing');
     stageEl.classList.add('on');
     lastTs = 0;
@@ -1019,8 +1014,8 @@
   startBtn.addEventListener('click', () => enterStage(photos, ownText()));
 
   editBtn.addEventListener('click', () => {
-    if (sharedView) {
-      sharedView = null;
+    if (albumView) {
+      albumView = null;
       history.replaceState(null, '', location.pathname + location.search);
     }
     leaveStage();
@@ -1067,53 +1062,134 @@
   document.addEventListener('gesturestart', e => e.preventDefault());
 
   // ======================================================
-  // Sharing: photos + text are committed to the GitHub repo that
-  // hosts this page, under shares/<id>/, and the link points at them.
+  // Sharing: the message and photos are packed into one encrypted
+  // file, albums/<name>/album.bin, in the repository that hosts this
+  // page. Without the link's key or the password it is unreadable,
+  // on GitHub included.
   // ======================================================
+  const LS_ALBUM = 'celebrate.album';
+  const LS_LAST_SHARE = 'celebrate.lastShare';
   const shareModal = $('shareModal');
-  const shareSetup = $('shareSetup');
-  const shareProgress = $('shareProgress');
-  const shareDone = $('shareDone');
-  const shareErr = $('shareErr');
-  const shareBar = $('shareBar');
-  const shareStatus = $('shareStatus');
-  const shareUrlEl = $('shareUrl');
-  const ghToken = $('ghToken');
-  const ghRepo = $('ghRepo');
-  const ghBranch = $('ghBranch');
+  const shareHow = $('shareHow');
+  const shareSteps = $('shareSteps');
+  const shareResult = $('shareResult');
   const shareCreate = $('shareCreate');
-  const shareForget = $('shareForget');
+  const albumInput = $('albumName');
+  const albumPass = $('albumPass');
+  const shareUrlEl = $('shareUrl');
+  const shareWa = $('shareWa');
   const shareNative = $('shareNative');
-  let currentShareUrl = '';
+  const shareCopy = $('shareCopy');
+  const shareNote = $('shareNote');
+  const shareErr = $('shareErr');
+  let currentShare = null;                  // { name, url, text }
 
-  function ghConfig() {
-    try { return JSON.parse(localStorage.getItem(LS_GH) || '{}'); } catch (e) { return {}; }
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+  const MAGIC = [67, 76, 66, 49];           // "CLB1"
+  const PBKDF2_ITERATIONS = 200000;
+
+  function b64ToBytes(b64) {
+    const bin = atob(b64);
+    const u = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return u;
   }
 
-  // On GitHub Pages the hosting repository can be read off the address.
-  function guessRepo() {
-    const m = location.hostname.match(/^([^.]+)\.github\.io$/i);
-    if (!m) return '';
-    const seg = location.pathname.split('/').filter(Boolean)[0];
-    return seg && !/\.html?$/i.test(seg) ? `${m[1]}/${seg}` : `${m[1]}/${m[1]}.github.io`;
+  function randomSecret() {
+    let s = '';
+    for (const b of crypto.getRandomValues(new Uint8Array(18))) s += String.fromCharCode(b);
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
 
-  function showSharePane(which) {
-    shareSetup.hidden = which !== 'setup';
-    shareProgress.hidden = which !== 'progress';
-    shareDone.hidden = which !== 'done';
+  async function deriveKey(secret, salt) {
+    const base = await crypto.subtle.importKey('raw', enc.encode(secret), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt, iterations: PBKDF2_ITERATIONS, hash: 'SHA-256' },
+      base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+
+  // Plaintext layout: u32 header length, header JSON {text, sizes}, then the JPEG bytes back to back.
+  function packAlbum(text, list) {
+    const jpegs = list.map(p => b64ToBytes(p.src.slice(p.src.indexOf(',') + 1)));
+    const header = enc.encode(JSON.stringify({ text, sizes: jpegs.map(j => j.length) }));
+    const out = new Uint8Array(4 + header.length + jpegs.reduce((n, j) => n + j.length, 0));
+    new DataView(out.buffer).setUint32(0, header.length);
+    out.set(header, 4);
+    let off = 4 + header.length;
+    for (const j of jpegs) { out.set(j, off); off += j.length; }
+    return out;
+  }
+
+  function unpackAlbum(bytes) {
+    const hl = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(0);
+    const header = JSON.parse(dec.decode(bytes.subarray(4, 4 + hl)));
+    let off = 4 + hl;
+    const photos = [];
+    for (const size of header.sizes || []) { photos.push(bytes.subarray(off, off + size)); off += size; }
+    return { text: String(header.text || ''), photos };
+  }
+
+  // File layout: "CLB1", mode byte (0 = key in link, 1 = password), salt 16, iv 12, AES-GCM ciphertext.
+  async function encryptAlbum(text, list, secret, mode) {
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await deriveKey(secret, salt);
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, packAlbum(text, list)));
+    const out = new Uint8Array(33 + ct.length);
+    out.set(MAGIC, 0);
+    out[4] = mode === 'password' ? 1 : 0;
+    out.set(salt, 5);
+    out.set(iv, 21);
+    out.set(ct, 33);
+    return out;
+  }
+
+  function parseBundle(buf) {
+    const u = new Uint8Array(buf);
+    if (u.length < 34 || MAGIC.some((b, i) => u[i] !== b)) return null;
+    return { mode: u[4] === 1 ? 'password' : 'link', salt: u.subarray(5, 21), iv: u.subarray(21, 33), ct: u.subarray(33) };
+  }
+
+  async function decryptAlbum(bundle, secret) {
+    const key = await deriveKey(secret, bundle.salt);
+    const pt = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bundle.iv }, key, bundle.ct));
+    const { text, photos } = unpackAlbum(pt);
+    const imgs = await Promise.all(photos.map(b => loadImage(URL.createObjectURL(new Blob([b], { type: 'image/jpeg' }))).catch(() => null)));
+    return { text: text.trim().slice(0, 60) || DEFAULT_TEXT, photos: imgs.filter(Boolean).map(im => ({ src: im.src, img: im })) };
+  }
+
+  function albumLink(name, key) {
+    return location.origin + location.pathname + '#a=' + encodeURIComponent(name) + (key ? '&k=' + key : '');
+  }
+
+  function showShareResult(share) {
+    currentShare = share;
+    shareUrlEl.value = share.url;
+    shareResult.hidden = false;
+    shareNative.hidden = !navigator.share;
   }
 
   function openShare() {
-    const cfg = ghConfig();
-    ghToken.value = cfg.token || '';
-    ghRepo.value = cfg.repo || guessRepo();
-    ghBranch.value = cfg.branch || '';
-    shareForget.hidden = !cfg.token;
-    $('shareSteps').hidden = !!cfg.token;
     shareErr.textContent = '';
-    shareCreate.disabled = false;
-    showSharePane('setup');
+    shareNote.textContent = '';
+    shareSteps.hidden = true;
+    shareResult.hidden = true;
+    shareHow.hidden = !!albumView;
+    if (albumView) {
+      showShareResult({ name: albumView.name, url: location.href, text: bannerEl.textContent });
+    } else {
+      if (!albumInput.value) albumInput.value = localStorage.getItem(LS_ALBUM) || '';
+      shareCreate.disabled = false;
+      shareCreate.textContent = 'Create album file';
+      try {
+        const last = JSON.parse(localStorage.getItem(LS_LAST_SHARE) || 'null');
+        if (last && last.url) {
+          showShareResult(last);
+          shareNote.textContent = `Last link created, for album "${last.name}".`;
+        }
+      } catch (e) { /* ignore */ }
+    }
     shareModal.hidden = false;
   }
 
@@ -1124,207 +1200,185 @@
   $('shareClose').addEventListener('click', closeShare);
   shareModal.addEventListener('click', e => { if (e.target === shareModal) closeShare(); });
 
-  shareForget.addEventListener('click', () => {
-    localStorage.removeItem(LS_GH);
-    ghToken.value = '';
-    shareForget.hidden = true;
-    $('shareSteps').hidden = false;
+  albumInput.addEventListener('input', () => {
+    const clean = albumInput.value.toLowerCase().replace(/[^a-z0-9_-]/g, '');
+    if (clean !== albumInput.value) albumInput.value = clean;
+    try { localStorage.setItem(LS_ALBUM, clean); } catch (e) { /* ignore */ }
   });
 
-  function friendlyError(status, msg) {
-    if (status === 401) return 'GitHub rejected the token. Check it was copied fully and has not expired.';
-    if (status === 403) return 'The token is not allowed to write to this repository. It needs Contents: Read and write for exactly this repository. (' + msg + ')';
-    if (status === 404) return 'Repository or branch not found, or the token cannot see it. Check owner/repo and branch.';
-    return 'GitHub said: ' + msg;
-  }
-
-  async function gh(cfg, method, path, body) {
-    const res = await fetch('https://api.github.com' + path, {
-      method,
-      headers: {
-        Authorization: 'Bearer ' + cfg.token,
-        Accept: 'application/vnd.github+json',
-        'X-GitHub-Api-Version': '2022-11-28',
-        ...(body ? { 'Content-Type': 'application/json' } : {}),
-      },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    if (!res.ok) {
-      let msg = res.status + ' ' + res.statusText;
-      try { const j = await res.json(); if (j.message) msg = j.message; } catch (e) { /* keep status text */ }
-      throw new Error(friendlyError(res.status, msg));
-    }
-    return res.status === 204 ? null : res.json();
-  }
-
-  // Base64 JPEG for a photo: straight from its data URL, or re-encoded from a remote image.
-  function photoBase64(p) {
-    let src = p.src;
-    if (!src.startsWith('data:')) {
-      const c = document.createElement('canvas');
-      c.width = c.height = PHOTO_SIZE;
-      c.getContext('2d').drawImage(p.img, 0, 0, PHOTO_SIZE, PHOTO_SIZE);
-      src = c.toDataURL('image/jpeg', 0.86);
-    }
-    return src.slice(src.indexOf(',') + 1);
-  }
-
-  async function createShare(cfg, text, list, onProgress) {
-    const [owner, repo] = cfg.repo.split('/');
-    let branch = cfg.branch;
-    if (!branch) {
-      onProgress(0, list.length, 'Checking repository...');
-      branch = (await gh(cfg, 'GET', `/repos/${owner}/${repo}`)).default_branch;
-    }
-    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    const dir = `shares/${id}`;
-
-    // Upload blobs a few at a time; blobs never conflict with each other.
-    const entries = [];
-    const queue = list.map((p, i) => ({ p, i }));
-    let done = 0;
-    onProgress(0, list.length);
-    async function worker() {
-      while (queue.length) {
-        const { p, i } = queue.shift();
-        const blob = await gh(cfg, 'POST', `/repos/${owner}/${repo}/git/blobs`, { content: photoBase64(p), encoding: 'base64' });
-        entries[i] = { path: `${dir}/${i + 1}.jpg`, mode: '100644', type: 'blob', sha: blob.sha };
-        onProgress(++done, list.length);
-      }
-    }
-    await Promise.all(Array.from({ length: Math.min(4, queue.length) }, worker));
-
-    const manifest = { v: 1, text, created: new Date().toISOString(), photos: list.map((_, i) => `${i + 1}.jpg`) };
-    entries.push({ path: `${dir}/manifest.json`, mode: '100644', type: 'blob', content: JSON.stringify(manifest) });
-
-    // One commit for everything; retried if the branch moved meanwhile.
-    onProgress(list.length, list.length, 'Creating link...');
-    for (let attempt = 0; ; attempt++) {
-      const br = await gh(cfg, 'GET', `/repos/${owner}/${repo}/branches/${encodeURIComponent(branch)}`);
-      const tree = await gh(cfg, 'POST', `/repos/${owner}/${repo}/git/trees`, { base_tree: br.commit.commit.tree.sha, tree: entries });
-      const commit = await gh(cfg, 'POST', `/repos/${owner}/${repo}/git/commits`, { message: `Celebrate share ${id}`, tree: tree.sha, parents: [br.commit.sha] });
-      try {
-        await gh(cfg, 'PATCH', `/repos/${owner}/${repo}/git/refs/heads/${branch}`, { sha: commit.sha });
-        return { id, owner, repo, branch };
-      } catch (e) {
-        if (attempt >= 2) throw e;
-      }
-    }
-  }
-
-  function buildShareUrl(s) {
-    const base = location.origin + location.pathname;
-    let hash = `#s=${s.id}&r=${s.owner}/${s.repo}`;
-    if (s.branch !== 'main') hash += `&b=${encodeURIComponent(s.branch)}`;
-    return base + hash;
+  function downloadBytes(bytes, filename) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   }
 
   shareCreate.addEventListener('click', async () => {
     shareErr.textContent = '';
-    const cfg = { token: ghToken.value.trim(), repo: ghRepo.value.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\/+$/, ''), branch: ghBranch.value.trim() };
-    if (!cfg.token) { shareErr.textContent = 'Paste a GitHub token first.'; return; }
-    if (!/^[\w.-]+\/[\w.-]+$/.test(cfg.repo)) { shareErr.textContent = 'Repository must look like owner/repo.'; return; }
-
-    const list = sharedView ? stagePhotos : photos;
-    const text = sharedView ? bannerEl.textContent : ownText();
+    const name = albumInput.value.trim();
+    const password = albumPass.value;
+    if (!name) { shareErr.textContent = 'Give the album a folder name first.'; return; }
+    if (!(window.crypto && crypto.subtle)) { shareErr.textContent = 'This browser cannot encrypt here. Open the page over https.'; return; }
     shareCreate.disabled = true;
-    showSharePane('progress');
+    shareCreate.textContent = 'Encrypting...';
     try {
-      const result = await createShare(cfg, text, list, (done, total, label) => {
-        shareBar.style.width = (total ? (done / total) * 90 : 90) + '%';
-        shareStatus.textContent = label || (total ? `Uploading photo ${Math.min(done + 1, total)} of ${total}...` : 'Preparing...');
-      });
-      shareBar.style.width = '100%';
-      localStorage.setItem(LS_GH, JSON.stringify({ ...cfg, branch: result.branch }));
-      currentShareUrl = buildShareUrl(result);
-      shareUrlEl.value = currentShareUrl;
-      shareNative.hidden = !navigator.share;
-      showSharePane('done');
+      const text = ownText();
+      const mode = password ? 'password' : 'link';
+      const secret = password || randomSecret();
+      const bytes = await encryptAlbum(text, photos, secret, mode);
+      downloadBytes(bytes, 'album.bin');
+      const share = { name, url: albumLink(name, mode === 'link' ? secret : ''), text };
+      try { localStorage.setItem(LS_LAST_SHARE, JSON.stringify(share)); } catch (e) { /* ignore */ }
+      shareSteps.hidden = false;
+      showShareResult(share);
+      shareNote.textContent = mode === 'password'
+        ? `Recipients will be asked for the password "${password}".`
+        : 'The key is inside this link, so only people who have the link can open it.';
     } catch (e) {
-      shareErr.textContent = e && e.name === 'SecurityError'
-        ? 'These photos came from another site and cannot be re-shared from here.'
-        : (e && e.message) || 'Something went wrong.';
-      shareCreate.disabled = false;
-      showSharePane('setup');
+      shareErr.textContent = 'Could not create the album file: ' + (e && e.message ? e.message : e);
     }
+    shareCreate.disabled = false;
+    shareCreate.textContent = 'Create album file';
   });
 
   function shareMessage() {
-    const text = sharedView ? bannerEl.textContent : ownText();
-    return `${text}\nOpen this on your phone and tap the screen:\n${currentShareUrl}`;
+    return `${currentShare.text}\nOpen this on your phone and tap the screen:\n${currentShare.url}`;
   }
 
-  $('shareWa').addEventListener('click', () => {
+  shareWa.addEventListener('click', () => {
+    if (!currentShare) return;
     window.open('https://wa.me/?text=' + encodeURIComponent(shareMessage()), '_blank', 'noopener');
   });
 
   shareNative.addEventListener('click', async () => {
+    if (!currentShare) return;
     try {
-      await navigator.share({ title: 'Celebrate', text: shareMessage().replace(currentShareUrl, '').trim(), url: currentShareUrl });
+      await navigator.share({ title: 'Celebrate', text: shareMessage().replace(currentShare.url, '').trim(), url: currentShare.url });
     } catch (e) { /* user cancelled */ }
   });
 
-  $('shareCopy').addEventListener('click', async () => {
+  shareCopy.addEventListener('click', async () => {
+    if (!currentShare) return;
     try {
-      await navigator.clipboard.writeText(currentShareUrl);
-      $('shareCopy').textContent = 'Copied';
+      await navigator.clipboard.writeText(currentShare.url);
+      shareCopy.textContent = 'Copied';
     } catch (e) {
       shareUrlEl.focus();
       shareUrlEl.select();
     }
-    setTimeout(() => { $('shareCopy').textContent = 'Copy link'; }, 1600);
+    setTimeout(() => { shareCopy.textContent = 'Copy link'; }, 1600);
   });
 
-  // ---- Opening a shared link ----
-  function parseShareHash() {
-    const h = location.hash.replace(/^#/, '');
-    if (!h) return null;
-    const p = new URLSearchParams(h);
-    const id = p.get('s'), repo = p.get('r'), branch = p.get('b') || 'main';
-    if (!id || !repo || !/^[a-z0-9]+$/i.test(id) || !/^[\w.-]+\/[\w.-]+$/.test(repo)) return null;
-    return { id, repo, branch };
+  // ---- Opening an album link ----
+  const pwModal = $('pwModal');
+  const pwHelp = $('pwHelp');
+  const pwInput = $('pwInput');
+  const pwOpen = $('pwOpen');
+  const pwErr = $('pwErr');
+  $('pwClose').addEventListener('click', () => { pwModal.hidden = true; });
+
+  function parseAlbumHash() {
+    const p = new URLSearchParams(location.hash.replace(/^#/, ''));
+    const name = p.get('a');
+    if (!name || !/^[a-z0-9_-]{1,64}$/i.test(name)) return null;
+    return { name, key: p.get('k') || '', text: (p.get('t') || '').trim().slice(0, 60) };
   }
 
-  async function loadShare(sh) {
-    // raw.githubusercontent.com serves new files at once; the Pages copy follows after deploy.
-    const bases = [
-      `https://raw.githubusercontent.com/${sh.repo}/${sh.branch}/shares/${sh.id}/`,
-      new URL(`shares/${sh.id}/`, location.origin + location.pathname).href,
-    ];
-    let lastErr = null;
-    for (const base of bases) {
-      try {
-        const res = await fetch(base + 'manifest.json', { cache: 'no-store' });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const m = await res.json();
-        const names = Array.isArray(m.photos) ? m.photos.slice(0, MAX_PHOTOS) : [];
-        const imgs = await Promise.all(names.map(n => loadImage(base + encodeURIComponent(String(n)), true).catch(() => null)));
-        return { text: String(m.text || DEFAULT_TEXT).slice(0, 60), photos: imgs.filter(Boolean).map(img => ({ src: img.src, img })) };
-      } catch (e) {
-        lastErr = e;
-      }
+  function showPw(message, withInput) {
+    pwHelp.textContent = message;
+    pwInput.hidden = pwOpen.hidden = !withInput;
+    pwErr.textContent = '';
+    pwModal.hidden = false;
+    if (withInput) setTimeout(() => pwInput.focus(), 50);
+  }
+
+  // Resolves with the album, or null when it cannot be opened.
+  function unlockBundle(bundle, al) {
+    if (bundle.mode === 'link') {
+      if (!al.key) { showPw('This link is missing its key. Ask the sender for the complete link.', false); return null; }
+      return decryptAlbum(bundle, al.key).catch(() => {
+        showPw('This link does not match the album. Ask the sender for the current link.', false);
+        return null;
+      });
     }
-    throw lastErr || new Error('not found');
+    showPw('Enter the password to open it.', true);
+    return new Promise(resolve => {
+      pwOpen.onclick = async () => {
+        const pw = pwInput.value;
+        if (!pw) return;
+        pwOpen.disabled = true;
+        pwOpen.textContent = 'Opening...';
+        pwErr.textContent = '';
+        try {
+          const data = await decryptAlbum(bundle, pw);
+          pwModal.hidden = true;
+          resolve(data);
+        } catch (e) {
+          pwErr.textContent = 'That password did not work. Try again.';
+        }
+        pwOpen.disabled = false;
+        pwOpen.textContent = 'Open';
+      };
+      pwInput.onkeydown = e => { if (e.key === 'Enter') pwOpen.click(); };
+    });
+  }
+
+  // Plain, unencrypted albums are also accepted: albums/<name>/1.jpg, 2.jpg, ...
+  // (stops at the first gap) or file names listed in photos.txt, with message.txt.
+  async function loadPlainAlbum(al, base) {
+    const fetchText = async file => {
+      try { const r = await fetch(base + file, { cache: 'no-cache' }); return r.ok ? await r.text() : null; } catch (e) { return null; }
+    };
+    const listed = await fetchText('photos.txt');
+    let imgs;
+    if (listed !== null) {
+      const names = listed.split(/\r?\n/).map(s => s.trim()).filter(s => s && !s.startsWith('#')).slice(0, MAX_PHOTOS);
+      imgs = await Promise.all(names.map(n => loadImage(base + encodeURIComponent(n)).catch(() => null)));
+    } else {
+      const tries = await Promise.all(Array.from({ length: MAX_PHOTOS }, (_, i) => loadImage(`${base}${i + 1}.jpg`).catch(() => null)));
+      imgs = [];
+      for (const im of tries) { if (!im) break; imgs.push(im); }
+    }
+    const text = al.text || ((await fetchText('message.txt')) || '').trim().slice(0, 60) || DEFAULT_TEXT;
+    return { text, photos: imgs.filter(Boolean).map(im => ({ src: im.src, img: toSquare(im) })) };
+  }
+
+  async function loadAlbum(al) {
+    const base = new URL(`albums/${al.name}/`, location.origin + location.pathname).href;
+    let bundle = null;
+    try {
+      const r = await fetch(base + 'album.bin', { cache: 'no-cache' });
+      if (r.ok) bundle = parseBundle(await r.arrayBuffer());
+    } catch (e) { /* no bundle */ }
+    if (bundle) {
+      hintEl.textContent = 'Unlocking...';
+      return unlockBundle(bundle, al);
+    }
+    return loadPlainAlbum(al, base);
   }
 
   async function boot() {
-    const sh = parseShareHash();
-    if (sh) {
-      sharedView = sh;
-      enterStage([], '');
+    const al = parseAlbumHash();
+    if (al) {
+      albumView = al;
+      enterStage([], al.text || '');
       hintEl.textContent = 'Loading photos...';
-      try {
-        const data = await loadShare(sh);
-        if (!sharedView) return;                 // viewer already left
+      const data = await loadAlbum(al);
+      if (!albumView) return;                    // viewer already left
+      if (data) {
         stagePhotos = data.photos;
         photoOrder = [];
         photoCursor = 0;
         setBanner(data.text);
-        hintEl.textContent = 'Tap anywhere to light a firework';
-      } catch (e) {
-        if (!sharedView) return;
+        hintEl.textContent = data.photos.length
+          ? 'Tap anywhere to light a firework'
+          : `No photos found in albums/${al.name}/ yet. Tap anywhere for hearts.`;
+      } else {
         setBanner(DEFAULT_TEXT);
-        hintEl.textContent = 'The photos for this link are not ready yet. Try again in a minute, or just tap anywhere.';
+        hintEl.textContent = 'Tap anywhere for hearts.';
       }
       restoreOwn();
       return;
