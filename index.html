@@ -7,6 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Celebrate">
+<link rel="canonical" href="https://saurabhtripathi.github.io/celebrate/">
 <meta property="og:title" content="Celebrate">
 <meta property="og:description" content="Tap the screen and light a firework with the faces you love.">
 <title>Celebrate</title>
@@ -1159,8 +1160,14 @@
     return { text: text.trim().slice(0, 60) || DEFAULT_TEXT, photos: imgs.filter(Boolean).map(im => ({ src: im.src, img: im })) };
   }
 
+  // Links always point at the published site, even when made from a local copy of the page.
+  function siteBase() {
+    const canonical = document.querySelector('link[rel=canonical]');
+    return canonical && canonical.href ? canonical.href : location.origin + location.pathname;
+  }
+
   function albumLink(name, key) {
-    return location.origin + location.pathname + '#a=' + encodeURIComponent(name) + (key ? '&k=' + key : '');
+    return siteBase() + '#a=' + encodeURIComponent(name) + (key ? '&k=' + key : '');
   }
 
   function showShareResult(share) {
